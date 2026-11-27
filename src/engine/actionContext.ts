@@ -6,6 +6,8 @@ export type ActionContext = {
   state: GameState;
   dirty: boolean;
   worldDirty?: boolean;
+  /** 本次请求是否命中了持久化幂等缓存（区分“新执行的操作”与“缓存重放”） */
+  idempotentReplay?: boolean;
   markDirty: () => void;
   markWorldDirty?: () => void;
 };

@@ -1,4 +1,4 @@
-export const CORE_SCHEMA_VERSION = 2;
+export const CORE_SCHEMA_VERSION = 3;
 export const CORE_TIMEZONE = 'Asia/Shanghai';
 
 export const INITIAL_PLAYER_LEVEL = 1;
@@ -24,6 +24,7 @@ export const INITIAL_RESOURCES = {
   tokens: 50,
   hourglasses: 50,
   prestige: 0,
+  travelTalismans: 10,
 } as const;
 
 export const INITIAL_TAVERN_STATE = {
@@ -35,6 +36,7 @@ export const INITIAL_TAVERN_STATE = {
 } as const;
 
 export const INITIAL_MOUNT_STATE = {
+  mountId: null,
   timeMultiplierBp: 10000,
   expiresAt: null,
 } as const;

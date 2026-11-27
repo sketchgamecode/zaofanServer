@@ -313,10 +313,23 @@ export function simulateBattleV2(input: {
   seed: string;
   context: BattleContext;
   firstAttacker?: SideKey;
+  /** 被动目标（如大树、矿脉）：不行动、不闪避、不格挡、不弹反、不触发震慑/破绽等防御反应 */
+  enemyIsPassive?: boolean;
+  /** 限定玩家行动机会次数（蓄力/调息/跳过均计入，连击不额外计数；达上限未击破判 TIMEOUT） */
+  maxPlayerActions?: number;
 }): BattleResultV2 {
   const rng = createSeededRandom(input.seed);
   const player = normalizeFighter(input.player, 'CLASS_A');
   const enemy = normalizeFighter(input.enemy, 'CLASS_E');
+  const enemyIsPassive = Boolean(input.enemyIsPassive);
+  const maxPlayerActions = input.maxPlayerActions;
+
+  if (enemyIsPassive) {
+    enemy.dodgeSelf = 0;
+    enemy.block = 0;
+    enemy.shield = null;
+    enemy.offhand = null;
+  }
 
   const playerHpMax = player.hp;
   const enemyHpMax = enemy.hp;
@@ -676,8 +689,9 @@ export function simulateBattleV2(input: {
       return;
     }
 
-    // 4. 格挡判定
-    if (!dfd.exposed && rng.next() < dfd.block) {
+    // 4. 格挡判定（被动目标不触发格挡）
+    const isDefenderPassive = oppSide === 'enemy' && enemyIsPassive;
+    if (!isDefenderPassive && !dfd.exposed && rng.next() < dfd.block) {
       const shieldCost = Math.max(0, Math.floor(w.cost / 2) + dfd.blockCostMod);
       let blockDmg = 0;
       const triggers: string[] = [];
@@ -822,8 +836,8 @@ export function simulateBattleV2(input: {
       return;
     }
 
-    // 5. 护心镜刺击弹开
-    if (w.pierce && defenderLoadout.body?.itemId === 'mingguang' && rng.next() < 0.25) {
+    // 5. 护心镜刺击弹开（被动目标不触发弹开）
+    if (!isDefenderPassive && w.pierce && defenderLoadout.body?.itemId === 'mingguang' && rng.next() < 0.25) {
       pushTimeline({
         actionId: currentActionId,
         roundNumber,
@@ -911,7 +925,7 @@ export function simulateBattleV2(input: {
 
     pushLegacyEvent(roundNumber, side, 'attack', w.name, outcomeStr, finalDmg, []);
 
-    if (dfd.hp <= 0) return;
+    if (dfd.hp <= 0 || isDefenderPassive) return;
 
     // 7. 特殊状态触发
     const triggers: string[] = [];
@@ -1370,37 +1384,60 @@ export function simulateBattleV2(input: {
     }
   };
 
-  // 主对局循环 (最高300回合)
-  while (player.hp > 0 && enemy.hp > 0 && roundNumber < 300) {
+  // 主对局循环 (最高300回合，或受 maxPlayerActions 行动机会上限约束)
+  let playerActionsUsed = 0;
+  while (
+    player.hp > 0 &&
+    enemy.hp > 0 &&
+    roundNumber < 300 &&
+    (maxPlayerActions === undefined || playerActionsUsed < maxPlayerActions)
+  ) {
     roundNumber += 1;
 
-    // 行动序判定
-    const prio = (f: FighterState): number => {
-      if (f.cd === 0 && f.weapon.first) return 0; // 弓必先手
-      if (f.cd === 0) return 1 + (f.weapon.interval / 100); // 间隔短的先手
-      return 3; // 蓄力排最后
-    };
-
-    const pPrio = prio(player);
-    const ePrio = prio(enemy);
-
     let order: FighterState[];
-    if (pPrio !== ePrio) {
-      order = pPrio < ePrio ? [player, enemy] : [enemy, player];
+    if (enemyIsPassive) {
+      // 被动目标（如大树、矿脉）永不行动，每回合仅玩家获得一次行动机会
+      order = [player];
     } else {
-      order = rng.next() < 0.5 ? [player, enemy] : [enemy, player];
+      // 行动序判定
+      const prio = (f: FighterState): number => {
+        if (f.cd === 0 && f.weapon.first) return 0; // 弓必先手
+        if (f.cd === 0) return 1 + (f.weapon.interval / 100); // 间隔短的先手
+        return 3; // 蓄力排最后
+      };
+
+      const pPrio = prio(player);
+      const ePrio = prio(enemy);
+
+      if (pPrio !== ePrio) {
+        order = pPrio < ePrio ? [player, enemy] : [enemy, player];
+      } else {
+        order = rng.next() < 0.5 ? [player, enemy] : [enemy, player];
+      }
     }
 
     for (const f of order) {
       const opp = f === player ? enemy : player;
       const side: SideKey = f === player ? 'player' : 'enemy';
       if (f.hp > 0 && opp.hp > 0) {
+        if (side === 'player') {
+          if (maxPlayerActions !== undefined && playerActionsUsed >= maxPlayerActions) {
+            break;
+          }
+          playerActionsUsed += 1;
+        }
         takeTurn(f, opp, side);
       }
     }
   }
 
-  // 计算胜负
+  // 计算胜负（第 N 次行动机会内打空目标先判成功，再判超时）
+  const hitActionTimeout =
+    enemy.hp > 0 &&
+    player.hp > 0 &&
+    maxPlayerActions !== undefined &&
+    playerActionsUsed >= maxPlayerActions;
+
   let winner: 'player' | 'enemy' | 'draw' = 'draw';
   if (player.hp <= 0 && enemy.hp <= 0) {
     winner = 'draw';
@@ -1408,11 +1445,16 @@ export function simulateBattleV2(input: {
     winner = 'player';
   } else if (player.hp <= 0) {
     winner = 'enemy';
+  } else if (hitActionTimeout) {
+    winner = 'draw';
   } else {
     winner = player.hp === enemy.hp ? 'draw' : (player.hp > enemy.hp ? 'player' : 'enemy');
   }
 
-  const endedBy: BattleResultV2['endedBy'] = (player.hp <= 0 || enemy.hp <= 0) ? 'KNOCKOUT' : 'ROUND_LIMIT';
+  const endedBy: BattleResultV2['endedBy'] =
+    (player.hp <= 0 || enemy.hp <= 0)
+      ? 'KNOCKOUT'
+      : (hitActionTimeout ? 'TIMEOUT' : 'ROUND_LIMIT');
 
   return {
     schemaVersion: 2,
@@ -1446,6 +1488,8 @@ export function simulateBattleV2(input: {
     actions,
     totalActions: actions.length,
     totalRounds: roundNumber,
+    playerActionsUsed,
+    ...(maxPlayerActions !== undefined ? { maxPlayerActions } : {}),
     endedBy,
   };
 }

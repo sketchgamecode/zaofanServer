@@ -54,6 +54,7 @@ describe('Equipment IconId Dynamic Sync and Hot-reload', () => {
         },
       },
       inventory: {
+        materials: {},
         items: [
           {
             id: 'legacy_wpn_inv_1',

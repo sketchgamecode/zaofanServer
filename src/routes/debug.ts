@@ -5,7 +5,8 @@ import { Router, Request, Response } from 'express';
 import { serverGlobalConfig } from '../config/serverGlobalConfig.js';
 import { supabaseAdmin } from '../lib/supabase.js';
 import { loadOrCreateGameState, saveGameState, resetGameStateForPlayer } from '../lib/gameStateStore.js';
-import { loadOrCreateWorldState } from '../lib/worldStateStore.js';
+import { getShuWorldConfig, getShuWorldConfigSource, saveShuWorldConfig } from '../lib/shuWorldData.js';
+import { renderShuWorldDebugHtml } from './shuWorldDebugPage.js';
 import { getNow } from '../lib/time.js';
 import {
   equipmentData,
@@ -229,8 +230,6 @@ router.get('/player/:id', async (req: Request, res: Response): Promise<void> => 
 
   try {
     const loadResult = await loadOrCreateGameState(playerId, now);
-    const globalWorld = await loadOrCreateWorldState(now);
-    loadResult.state.world = globalWorld;
 
     res.json({
       ok: true,
@@ -250,7 +249,7 @@ router.get('/player/:id', async (req: Request, res: Response): Promise<void> => 
 router.post('/player/:id/resources', async (req: Request, res: Response): Promise<void> => {
   const playerId = String(req.params.id);
   const now = getNow();
-  const { copper, tokens, hourglasses, prestige } = req.body;
+  const { copper, tokens, hourglasses, prestige, travelTalismans } = req.body;
 
   try {
     const loadResult = await loadOrCreateGameState(playerId, now);
@@ -260,6 +259,7 @@ router.post('/player/:id/resources', async (req: Request, res: Response): Promis
     if (typeof tokens === 'number') state.resources.tokens = Math.max(0, Math.floor(tokens));
     if (typeof hourglasses === 'number') state.resources.hourglasses = Math.max(0, Math.floor(hourglasses));
     if (typeof prestige === 'number') state.resources.prestige = Math.max(0, Math.floor(prestige));
+    if (typeof travelTalismans === 'number') state.resources.travelTalismans = Math.max(0, Math.floor(travelTalismans));
 
     await saveGameState(playerId, state, now);
 
@@ -869,6 +869,41 @@ router.delete('/config/snapshot/:id', (req: Request, res: Response): void => {
   } catch (err) {
     res.status(500).json({ ok: false, error: err instanceof Error ? err.message : '删除快照失败' });
   }
+});
+
+// ==========================================
+// API & Web GUI: 蜀中行旅在线热配置后台
+// ==========================================
+router.get('/config/shu-world', (_req: Request, res: Response): void => {
+  res.json({
+    ok: true,
+    source: getShuWorldConfigSource(),
+    data: getShuWorldConfig(),
+  });
+});
+
+router.post('/config/shu-world', async (req: Request, res: Response): Promise<void> => {
+  const result = await saveShuWorldConfig(req.body, { persistToDb: true, persistToDisk: false });
+  if (!result.ok) {
+    res.status(400).json({
+      ok: false,
+      error: '配置校验未通过，未生效',
+      errors: result.errors,
+    });
+    return;
+  }
+  res.json({
+    ok: true,
+    message: `蜀中行旅配置已热更新生效 (v${result.data.configVersion})`,
+    persistedToDb: result.persistedToDb,
+    data: result.data,
+  });
+});
+
+router.get('/shu-world', (_req: Request, res: Response): void => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Content-Security-Policy', "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https:;");
+  res.send(renderShuWorldDebugHtml());
 });
 
 // ==========================================

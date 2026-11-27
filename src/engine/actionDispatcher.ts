@@ -6,6 +6,7 @@ import { getPlayerInfo } from './character.js';
 import { createCharacter } from './createCharacter.js';
 import { debugResetSave } from './debugActions.js';
 import { GameError, toActionErrorResponse } from './errors.js';
+import { withIdempotency } from './idempotency.js';
 import { equipItem, unequipItem } from './inventory.js';
 import { completeMission, skipMission, startMission } from './missions.js';
 import { getTavernInfo, tavernDrink, generateMissions } from './tavern.js';
@@ -13,7 +14,17 @@ import { refreshBlackMarket, buyAndEquipItem, buyItem, sellItem } from './blackM
 import { arenaFight, arenaGetInfo, arenaRefreshCandidates, arenaSkipCooldown } from './arena.js';
 import { mailDeleteBattleReplay, mailGetBattleReplay, mailGetBattleReplays, mailSaveMissionReplay } from './mail.js';
 import { dungeonFight } from './dungeon.js';
-import { worldActorsGetOverview, worldLocationsGetStatus, worldActorGetDetail, worldServicePositionsGetList, worldServicePositionGetDetail, worldServicePositionLedgerGet, worldServicePositionCandidatesGet, worldLocationTreasuryGet, worldLocationRaidStart, worldLocationRaidSettle, worldLocationGuardJoin, worldLocationGuardLeave, worldLocationGuardClaim, worldOfficeTributeGet, worldOfficeTributePay, worldLocationFinanceReportGet, worldLocationChiefDashboardGet } from './world.js';
+import {
+  worldGetMap,
+  worldGetLocationDetail,
+  worldTravelStart,
+  worldTravelInstantArrive,
+  worldMountBuy,
+  worldBlacksmithGet,
+  worldBlacksmithBuy,
+  worldBlacksmithSellMaterial,
+  worldWildernessEngage,
+} from './shuWorld.js';
 
 type Handler = (ctx: ActionContext, payload: Record<string, unknown>) => Promise<ActionResponse> | ActionResponse;
 
@@ -53,23 +64,16 @@ const ACTION_HANDLERS: Record<string, Handler> = {
   'MAIL_SAVE_MISSION_REPLAY': mailSaveMissionReplay,
   'MAIL_DELETE_BATTLE_REPLAY': mailDeleteBattleReplay,
   'DUNGEON_FIGHT': dungeonFight,
-  'WORLD_ACTORS_GET_OVERVIEW': worldActorsGetOverview,
-  'WORLD_LOCATIONS_GET_STATUS': worldLocationsGetStatus,
-  'WORLD_ACTOR_GET_DETAIL': worldActorGetDetail,
-  'WORLD_SERVICE_POSITIONS_GET_LIST': worldServicePositionsGetList,
-  'WORLD_SERVICE_POSITION_GET_DETAIL': worldServicePositionGetDetail,
-  'WORLD_SERVICE_POSITION_LEDGER_GET': worldServicePositionLedgerGet,
-  'WORLD_SERVICE_POSITION_CANDIDATES_GET': worldServicePositionCandidatesGet,
-  'WORLD_LOCATION_TREASURY_GET': worldLocationTreasuryGet,
-  'WORLD_LOCATION_RAID_START': worldLocationRaidStart,
-  'WORLD_LOCATION_RAID_SETTLE': worldLocationRaidSettle,
-  'WORLD_LOCATION_GUARD_JOIN': worldLocationGuardJoin,
-  'WORLD_LOCATION_GUARD_LEAVE': worldLocationGuardLeave,
-  'WORLD_LOCATION_GUARD_CLAIM': worldLocationGuardClaim,
-  'WORLD_OFFICE_TRIBUTE_GET': worldOfficeTributeGet,
-  'WORLD_OFFICE_TRIBUTE_PAY': worldOfficeTributePay,
-  'WORLD_LOCATION_FINANCE_REPORT_GET': worldLocationFinanceReportGet,
-  'WORLD_LOCATION_CHIEF_DASHBOARD_GET': worldLocationChiefDashboardGet,
+  // 蜀中行旅世界系统
+  'WORLD_GET_MAP': worldGetMap,
+  'WORLD_GET_LOCATION_DETAIL': worldGetLocationDetail,
+  'WORLD_TRAVEL_START': worldTravelStart,
+  'WORLD_TRAVEL_INSTANT_ARRIVE': worldTravelInstantArrive,
+  'WORLD_MOUNT_BUY': worldMountBuy,
+  'WORLD_BLACKSMITH_GET': worldBlacksmithGet,
+  'WORLD_BLACKSMITH_BUY': worldBlacksmithBuy,
+  'WORLD_BLACKSMITH_SELL_MATERIAL': worldBlacksmithSellMaterial,
+  'WORLD_WILDERNESS_ENGAGE': worldWildernessEngage,
 };
 
 export async function dispatchAction(
@@ -83,7 +87,13 @@ export async function dispatchAction(
     console.log('Registered actions:', Object.keys(ACTION_HANDLERS));
     const handler = ACTION_HANDLERS[action];
     if (handler) {
-      return await handler(ctx, payload);
+      return await withIdempotency(ctx, action, payload, async () => {
+        const res = await handler(ctx, payload);
+        if (!res.ok) {
+          throw new GameError(res.errorCode as any, res.message);
+        }
+        return res;
+      });
     }
 
     const disabledFeature = DISABLED_ACTIONS[action];

@@ -5,15 +5,15 @@ import { createActionContext } from '../engine/actionContext.js';
 import { dispatchAction } from '../engine/actionDispatcher.js';
 import { applyDailyResetIfNeeded } from '../engine/dailyReset.js';
 import { toActionErrorResponse } from '../engine/errors.js';
+import { extractOperationId } from '../engine/idempotency.js';
 import { loadOrCreateGameState, saveGameState } from '../lib/gameStateStore.js';
-import { loadOrCreateWorldState, saveWorldState } from '../lib/worldStateStore.js';
 import {
   getRequestMetadata,
   logServerEvent,
   summarizeActionPayload,
   summarizeGameState,
 } from '../lib/observability.js';
-import { withPlayerLock, withWorldLock } from '../lib/playerLock.js';
+import { withPlayerLock } from '../lib/playerLock.js';
 import { getNow } from '../lib/time.js';
 import type { GameActionEnvelope } from '../types/action.js';
 
@@ -61,68 +61,57 @@ router.post('/', requireAuth, async (req: Request, res: Response): Promise<void>
 
   try {
     const response = await withPlayerLock(userId, async () => {
-      return await withWorldLock('default_world', async () => {
-        const now = getNow();
-        const loadResult = await loadOrCreateGameState(userId, now);
-        const globalWorld = await loadOrCreateWorldState(now);
+      const now = getNow();
+      const loadResult = await loadOrCreateGameState(userId, now);
 
-        // Attach global world to the loaded player state
-        loadResult.state.world = globalWorld;
-
-        const beforeSummary = summarizeGameState(loadResult.state, now);
-        const resetApplied = applyDailyResetIfNeeded(loadResult.state, now);
-        const ctx = createActionContext({
-          playerId: userId,
-          now,
-          state: loadResult.state,
-          dirty: loadResult.created || loadResult.resetInvalid || resetApplied,
-        });
-
-        const result = await dispatchAction(ctx, actionEnvelope);
-
-        // Save global world first if modified
-        if (ctx.worldDirty) {
-          await saveWorldState(ctx.state.world, now);
-        }
-
-        if (ctx.dirty) {
-          await saveGameState(userId, ctx.state, now);
-          if (result.ok) {
-            result.stateRevision = ctx.state.meta.stateRevision;
-          } else {
-            result.stateRevision = ctx.state.meta.stateRevision;
-          }
-        }
-
-        const afterSummary = summarizeGameState(ctx.state, now);
-        logServerEvent(
-          result.ok ? 'action_completed' : 'action_failed',
-          {
-            ...requestMeta,
-            playerId: userId,
-            action: actionEnvelope.action,
-            ok: result.ok,
-            errorCode: result.ok ? null : result.errorCode,
-            message: result.ok ? null : result.message,
-            durationMs: Date.now() - requestStartedAtMs,
-            payloadSummary: summarizeActionPayload(actionEnvelope.payload),
-            stateRevisionBefore: beforeSummary.stateRevision,
-            stateRevisionAfter: afterSummary.stateRevision,
-            tavernStatusBefore: beforeSummary.tavernStatus,
-            tavernStatusAfter: afterSummary.tavernStatus,
-            missionOfferCountBefore: beforeSummary.missionOfferCount,
-            missionOfferCountAfter: afterSummary.missionOfferCount,
-            activeMissionIdBefore: beforeSummary.activeMissionId,
-            activeMissionIdAfter: afterSummary.activeMissionId,
-            loadCreated: loadResult.created,
-            loadResetInvalid: loadResult.resetInvalid,
-            dailyResetApplied: resetApplied,
-          },
-          result.ok ? 'info' : 'error',
-        );
-
-        return result;
+      const beforeSummary = summarizeGameState(loadResult.state, now);
+      const resetApplied = applyDailyResetIfNeeded(loadResult.state, now);
+      const ctx = createActionContext({
+        playerId: userId,
+        now,
+        state: loadResult.state,
+        dirty: loadResult.created || loadResult.resetInvalid || resetApplied,
       });
+
+      const result = await dispatchAction(ctx, actionEnvelope);
+
+      if (ctx.dirty) {
+        const isFreshIdempotentWrite = result.ok && !ctx.idempotentReplay;
+        const committedOpId = isFreshIdempotentWrite ? extractOperationId(actionEnvelope.payload ?? {}) : null;
+        await saveGameState(userId, ctx.state, now, committedOpId);
+        if (!ctx.idempotentReplay) {
+          result.stateRevision = ctx.state.meta.stateRevision;
+        }
+      }
+
+      const afterSummary = summarizeGameState(ctx.state, now);
+      logServerEvent(
+        result.ok ? 'action_completed' : 'action_failed',
+        {
+          ...requestMeta,
+          playerId: userId,
+          action: actionEnvelope.action,
+          ok: result.ok,
+          errorCode: result.ok ? null : result.errorCode,
+          message: result.ok ? null : result.message,
+          durationMs: Date.now() - requestStartedAtMs,
+          payloadSummary: summarizeActionPayload(actionEnvelope.payload),
+          stateRevisionBefore: beforeSummary.stateRevision,
+          stateRevisionAfter: afterSummary.stateRevision,
+          tavernStatusBefore: beforeSummary.tavernStatus,
+          tavernStatusAfter: afterSummary.tavernStatus,
+          missionOfferCountBefore: beforeSummary.missionOfferCount,
+          missionOfferCountAfter: afterSummary.missionOfferCount,
+          activeMissionIdBefore: beforeSummary.activeMissionId,
+          activeMissionIdAfter: afterSummary.activeMissionId,
+          loadCreated: loadResult.created,
+          loadResetInvalid: loadResult.resetInvalid,
+          dailyResetApplied: resetApplied,
+        },
+        result.ok ? 'info' : 'error',
+      );
+
+      return result;
     });
 
     res.json(response);

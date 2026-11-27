@@ -1,0 +1,306 @@
+{
+  "configVersion": 1,
+  "defaultStartLocationId": "chengdu_fu",
+  "initialTravelTalismans": 10,
+  "materials": [
+    {
+      "materialId": "qingcheng_wood",
+      "name": "青城古木",
+      "description": "青城后山采伐的坚韧楠木，元通古镇铁匠铺常收作枪杆与刀柄良材。",
+      "sellPriceCopper": 35,
+      "iconId": "mat_qingcheng_wood"
+    },
+    {
+      "materialId": "qingcheng_ore",
+      "name": "青城寒铁矿",
+      "description": "青城山岩中敲出的致密铁矿，元通老铁匠铺高价收购的打铁原料。",
+      "sellPriceCopper": 55,
+      "iconId": "mat_qingcheng_ore"
+    },
+    {
+      "materialId": "boar_tusk",
+      "name": "野猪獠牙",
+      "description": "后山猛猪的粗壮獠牙，质地坚硬，可在铁匠铺换钱。",
+      "sellPriceCopper": 45,
+      "iconId": "mat_boar_tusk"
+    },
+    {
+      "materialId": "monkey_fur",
+      "name": "山猴皮毛",
+      "description": "轻柔结实的猴皮，可作甲胄内衬，铁匠铺颇为青睐。",
+      "sellPriceCopper": 30,
+      "iconId": "mat_monkey_fur"
+    }
+  ],
+  "mounts": [
+    {
+      "mountId": "mount_donkey",
+      "name": "蜀道毛驴",
+      "description": "耐走山路，脚程比徒步略快一筹。",
+      "priceCopper": 120,
+      "travelTimeMultiplierBp": 8000,
+      "iconId": "mount_donkey"
+    },
+    {
+      "mountId": "mount_chuan_horse",
+      "name": "川西健马",
+      "description": "龙泉驿常见健马，日行百里，大幅缩短川西行旅耗时。",
+      "priceCopper": 450,
+      "travelTimeMultiplierBp": 6000,
+      "iconId": "mount_chuan_horse"
+    },
+    {
+      "mountId": "mount_longquan_steed",
+      "name": "龙泉骏马",
+      "description": "驿站精选上等良驹，奔行如风，赶路耗时减半。",
+      "priceCopper": 1200,
+      "travelTimeMultiplierBp": 5000,
+      "iconId": "mount_longquan_steed"
+    }
+  ],
+  "blacksmithCatalog": [
+    {
+      "offerId": "yt_chui_guduo",
+      "name": "元通破甲骨朵锤",
+      "description": "元通老铁匠炉火重锻的钝器，极擅破甲敲矿，对付青城寒铁矿脉事半功倍。",
+      "slot": "weapon",
+      "itemId": "chui_guduo",
+      "material": "shutie",
+      "craft": null,
+      "shaft": "zaomu",
+      "upgrade": null,
+      "rarity": 1,
+      "priceCopper": 180
+    },
+    {
+      "offerId": "yt_dao_liuye",
+      "name": "元通轻灵柳叶刀",
+      "description": "刃薄身轻、出刀极快，专克青城野猴等身法敏捷之辈。",
+      "slot": "weapon",
+      "itemId": "dao_liuye",
+      "material": "shutie",
+      "craft": null,
+      "shaft": null,
+      "upgrade": null,
+      "rarity": 1,
+      "priceCopper": 160
+    },
+    {
+      "offerId": "yt_dao_changdao",
+      "name": "元通伐木长刀",
+      "description": "刀背厚重、劈砍凌厉，既可斩野猪，亦擅劈砍青城古木。",
+      "slot": "weapon",
+      "itemId": "dao_changdao",
+      "material": "shutie",
+      "craft": null,
+      "shaft": "zaomu",
+      "upgrade": null,
+      "rarity": 1,
+      "priceCopper": 210
+    },
+    {
+      "offerId": "yt_armor_zhajia",
+      "name": "元通生铁札甲",
+      "description": "元通铁匠铺熟铁编缀的札甲，防护扎实，适合抵挡后山野猪冲撞。",
+      "slot": "body",
+      "itemId": "zhajia",
+      "material": null,
+      "craft": null,
+      "shaft": null,
+      "upgrade": null,
+      "rarity": 1,
+      "priceCopper": 240
+    }
+  ],
+  "wildernessTargets": [
+    {
+      "targetId": "qingcheng_monkey",
+      "name": "青城野猴",
+      "description": "窜跃林间的机灵山猴，身法极快、极善闪避，宜用轻灵高命中兵器应对。",
+      "kind": "beast",
+      "level": 2,
+      "classId": "CLASS_D",
+      "avatarId": "enemy_qingcheng_monkey",
+      "staminaCostSec": 60,
+      "isPassive": false,
+      "maxPlayerActions": 30,
+      "hp": 75,
+      "attributes": {
+        "strength": 10,
+        "intelligence": 10,
+        "agility": 24,
+        "constitution": 12,
+        "luck": 10
+      },
+      "weaponId": "dao_liuye",
+      "weaponMaterial": "qingtong",
+      "armorId": "pijia",
+      "armorUpgrade": null,
+      "rewards": {
+        "xp": 18,
+        "copper": 15,
+        "materials": [
+          { "materialId": "monkey_fur", "minQty": 1, "maxQty": 2, "chanceBp": 10000 }
+        ]
+      }
+    },
+    {
+      "targetId": "qingcheng_boar",
+      "name": "后山野猪",
+      "description": "皮糙肉厚、獠牙锋利的壮硕山猪，冲撞力极强，考验甲胄防身与破防输出。",
+      "kind": "beast",
+      "level": 4,
+      "classId": "CLASS_A",
+      "avatarId": "enemy_qingcheng_boar",
+      "staminaCostSec": 90,
+      "isPassive": false,
+      "maxPlayerActions": 30,
+      "hp": 145,
+      "attributes": {
+        "strength": 24,
+        "intelligence": 8,
+        "agility": 10,
+        "constitution": 24,
+        "luck": 8
+      },
+      "weaponId": "chui_guduo",
+      "weaponMaterial": "qingtong",
+      "armorId": "liangdang",
+      "armorUpgrade": null,
+      "rewards": {
+        "xp": 32,
+        "copper": 28,
+        "materials": [
+          { "materialId": "boar_tusk", "minQty": 1, "maxQty": 2, "chanceBp": 10000 }
+        ]
+      }
+    },
+    {
+      "targetId": "qingcheng_tree",
+      "name": "青城古木",
+      "description": "盘根错节的百年楠木。不会反击亦不会闪避，需在限定行动次数内将其伐倒，劈砍利刃效率最佳。",
+      "kind": "resource",
+      "level": 2,
+      "classId": "CLASS_A",
+      "avatarId": "resource_qingcheng_tree",
+      "staminaCostSec": 60,
+      "isPassive": true,
+      "maxPlayerActions": 10,
+      "hp": 120,
+      "attributes": {
+        "strength": 1,
+        "intelligence": 1,
+        "agility": 1,
+        "constitution": 20,
+        "luck": 1
+      },
+      "weaponId": "dao_hengdao",
+      "weaponMaterial": "qingtong",
+      "armorId": "tengjia",
+      "armorUpgrade": null,
+      "rewards": {
+        "xp": 12,
+        "copper": 5,
+        "materials": [
+          { "materialId": "qingcheng_wood", "minQty": 1, "maxQty": 2, "chanceBp": 10000 }
+        ]
+      }
+    },
+    {
+      "targetId": "qingcheng_ore",
+      "name": "青城寒铁矿脉",
+      "description": "嵌在青城石壁中的坚硬铁矿。护甲极高、刃兵劈砍易刮痧，需换上重锤钝器在限定行动次数内将其敲碎。",
+      "kind": "resource",
+      "level": 4,
+      "classId": "CLASS_E",
+      "avatarId": "resource_qingcheng_ore",
+      "staminaCostSec": 90,
+      "isPassive": true,
+      "maxPlayerActions": 10,
+      "hp": 110,
+      "attributes": {
+        "strength": 1,
+        "intelligence": 1,
+        "agility": 1,
+        "constitution": 25,
+        "luck": 1
+      },
+      "weaponId": "chui_guduo",
+      "weaponMaterial": "qingtong",
+      "armorId": "burenjia",
+      "armorUpgrade": null,
+      "rewards": {
+        "xp": 16,
+        "copper": 8,
+        "materials": [
+          { "materialId": "qingcheng_ore", "minQty": 1, "maxQty": 2, "chanceBp": 10000 }
+        ]
+      }
+    }
+  ],
+  "locations": [
+    {
+      "locationId": "chengdu_fu",
+      "name": "成都府",
+      "description": "天府之国中枢大城，茶肆酒楼林立、商贾云集，是行旅蜀中的起点与整备大本营。",
+      "nodeType": "settlement",
+      "enabled": true,
+      "x": 580,
+      "y": 460,
+      "services": ["inn", "market"],
+      "wildernessTargetIds": [],
+      "connectedRoutes": [
+        { "targetId": "longquan_yi", "baseTravelSec": 60 },
+        { "targetId": "yuantong_town", "baseTravelSec": 60 }
+      ]
+    },
+    {
+      "locationId": "longquan_yi",
+      "name": "龙泉驿",
+      "description": "成都东出官道首驿，车马辐辏、驿马精良，往来客商皆在此置办脚力坐骑。",
+      "nodeType": "settlement",
+      "enabled": true,
+      "x": 820,
+      "y": 470,
+      "services": ["stable"],
+      "wildernessTargetIds": [],
+      "connectedRoutes": [
+        { "targetId": "chengdu_fu", "baseTravelSec": 60 }
+      ]
+    },
+    {
+      "locationId": "yuantong_town",
+      "name": "元通古镇",
+      "description": "三江汇流的川西老码头，镇中老铁匠铺炉火不息，高价收购山中矿石古木，亦售趁手重锤利刃。",
+      "nodeType": "settlement",
+      "enabled": true,
+      "x": 270,
+      "y": 440,
+      "services": ["blacksmith", "inn"],
+      "wildernessTargetIds": [],
+      "connectedRoutes": [
+        { "targetId": "chengdu_fu", "baseTravelSec": 60 },
+        { "targetId": "qingcheng_back_mountain", "baseTravelSec": 90 }
+      ]
+    },
+    {
+      "locationId": "qingcheng_back_mountain",
+      "name": "青城后山",
+      "description": "幽深静谧的川西密林深山，野猴野猪出没，亦藏百年古木与寒铁矿脉，须备妥趁手兵器前往。",
+      "nodeType": "wilderness",
+      "enabled": true,
+      "x": 160,
+      "y": 240,
+      "services": ["wilderness"],
+      "wildernessTargetIds": [
+        "qingcheng_monkey",
+        "qingcheng_boar",
+        "qingcheng_tree",
+        "qingcheng_ore"
+      ],
+      "connectedRoutes": [
+        { "targetId": "yuantong_town", "baseTravelSec": 90 }
+      ]
+    }
+  ]
+}

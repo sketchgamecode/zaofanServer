@@ -22,6 +22,8 @@ import { spendResource } from './resourceService.js';
 import { generateBlackMarketItems } from './equipmentGenerator.js';
 import { isEquipmentSlot } from '../types/gameState.js';
 import { baseWeapons } from '../lib/equipmentData.js';
+import { assertPlayerAtLocationWithService } from './shuWorld.js';
+import { withIdempotency } from './idempotency.js';
 
 function isTwoHanded(itemId: string | undefined): boolean {
   if (!itemId) return false;
@@ -81,6 +83,7 @@ export function refreshBlackMarket(
   ctx: ActionContext,
   payload: Record<string, unknown>,
 ): ActionSuccessResponse<BlackMarketView> {
+  assertPlayerAtLocationWithService(ctx, 'market');
   const { force = false } = payload as RefreshBlackMarketPayload;
   const { state, now } = ctx;
 
@@ -125,6 +128,7 @@ export function buyAndEquipItem(
   ctx: ActionContext,
   payload: Record<string, unknown>,
 ): ActionSuccessResponse<BuyAndEquipView> {
+  assertPlayerAtLocationWithService(ctx, 'market');
   const { itemId } = payload as BuyAndEquipPayload;
   if (typeof itemId !== 'string' || itemId.length === 0) {
     throw new GameError('ITEM_NOT_FOUND', '`itemId` 是必填字段。');
@@ -208,6 +212,7 @@ export function buyItem(
   ctx: ActionContext,
   payload: Record<string, unknown>,
 ): ActionSuccessResponse<BuyItemView> {
+  assertPlayerAtLocationWithService(ctx, 'market');
   const { itemId } = payload as BuyItemPayload;
   const { state, now } = ctx;
 
@@ -264,6 +269,7 @@ export function sellItem(
   ctx: ActionContext,
   payload: Record<string, unknown>,
 ): ActionSuccessResponse<SellItemView> {
+  assertPlayerAtLocationWithService(ctx, 'market');
   const { itemId } = payload as SellItemPayload;
   const { state, now } = ctx;
 

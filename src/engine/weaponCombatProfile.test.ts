@@ -151,12 +151,12 @@ describe('Phase 1 Weapon Combat Profile & Character Combat Summary', () => {
     const baseMockState: GameState = {
       meta: { schemaVersion: 1, createdAt: 0, updatedAt: 0, lastDailyResetDate: '', stateRevision: 1 },
       player: { level: 20, exp: 0, classId: 'CLASS_A', raceId: 'RACE_01', status: 'ACTIVE' },
-      resources: { copper: 0, tokens: 0, hourglasses: 0, prestige: 0 },
+      resources: { copper: 0, tokens: 0, hourglasses: 0, prestige: 0, travelTalismans: 10 },
       attributes: {
         strength: 20, intelligence: 20, agility: 20, constitution: 20, luck: 20,
         bought: { strength: 0, intelligence: 0, agility: 0, constitution: 0, luck: 0 },
       },
-      inventory: { items: [] },
+      inventory: { items: [], materials: {} },
       equipment: {
         equipped: {
           weapon: {

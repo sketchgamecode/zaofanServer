@@ -83,10 +83,9 @@ function makeState(overrides: Partial<GameState['player'] & { copper?: number }>
       bossFightCooldownEnd: null,
     },
     world: {
-      prestige: {},
-      locationOccupants: {},
-      locationTreasuries: {},
-      guildOccupants: {},
+      currentLocationId: 'chengdu_fu',
+      travel: null,
+      visitedLocationIds: ['chengdu_fu'],
     },
   } as any;
 }

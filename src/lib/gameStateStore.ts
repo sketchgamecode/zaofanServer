@@ -50,34 +50,42 @@ export async function loadOrCreateGameState(playerId: string, now: number): Prom
   };
 }
 
-export async function saveGameState(playerId: string, state: GameState, now: number): Promise<GameState> {
+export async function saveGameState(
+  playerId: string,
+  state: GameState,
+  now: number,
+  committedOperationId?: string | null,
+): Promise<GameState> {
   state.meta.updatedAt = now;
   state.meta.stateRevision += 1;
   if (!state.player.id) {
     state.player.id = playerId;
   }
 
-  const originalWorld = state.world;
-  (state as any).world = { status: 'UNINITIALIZED', actors: [] };
-
-  try {
-    const { error } = await supabaseAdmin
-      .from('player_saves')
-      .upsert(
-        {
-          player_id: playerId,
-          game_state: state,
-          save_version: CORE_SCHEMA_VERSION,
-          updated_at: new Date(now).toISOString(),
-        },
-        { onConflict: 'player_id' },
-      );
-
-    if (error) {
-      throw new GameError('SAVE_WRITE_FAILED', `Failed to write save: ${error.message}`);
+  // 保证持久化幂等缓存中的 stateRevision 与本次实际提交的版本号完全一致，防止重试时版本号倒退
+  if (committedOperationId && state.meta.idempotencyCache?.[committedOperationId]) {
+    const cachedResp = state.meta.idempotencyCache[committedOperationId].response as
+      | { stateRevision?: number }
+      | undefined;
+    if (cachedResp && typeof cachedResp === 'object') {
+      cachedResp.stateRevision = state.meta.stateRevision;
     }
-  } finally {
-    state.world = originalWorld;
+  }
+
+  const { error } = await supabaseAdmin
+    .from('player_saves')
+    .upsert(
+      {
+        player_id: playerId,
+        game_state: state,
+        save_version: CORE_SCHEMA_VERSION,
+        updated_at: new Date(now).toISOString(),
+      },
+      { onConflict: 'player_id' },
+    );
+
+  if (error) {
+    throw new GameError('SAVE_WRITE_FAILED', `Failed to write save: ${error.message}`);
   }
 
   return state;

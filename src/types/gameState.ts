@@ -179,12 +179,20 @@ export type CharacterCombatSummary = {
   rules: CharacterCombatRuleConfig;
 };
 
+export type IdempotencyRecord = {
+  action: string;
+  createdAt: number;
+  response: unknown;
+};
+
 export type MetaState = {
   schemaVersion: number;
   createdAt: number;
   updatedAt: number;
   lastDailyResetDate: string;
   stateRevision: number;
+  /** 持久化幂等结果缓存（按 operationId 索引，保留最近 50 条，随 GameState 原子落库） */
+  idempotencyCache?: Record<string, IdempotencyRecord>;
 };
 
 export type PlayerState = {
@@ -207,10 +215,14 @@ export type ResourceState = {
   tokens: number;
   hourglasses: number;
   prestige: number;
+  /** 神行符：瞬间结束当前赶路倒计时或出发直达 */
+  travelTalismans: number;
 };
 
 export type InventoryState = {
   items: EquipmentItem[];
+  /** 采集/掉落材料袋（materialId -> 数量，不占用装备格） */
+  materials: Record<string, number>;
   capacity?: number;
 };
 
@@ -392,6 +404,8 @@ export type BattleContext =
   | 'MISSION'
   | 'ARENA'
   | 'DUNGEON'
+  | 'WILDERNESS_COMBAT'
+  | 'WILDERNESS_GATHERING'
   | 'FORTRESS_ATTACK'
   | 'FORTRESS_DEFENSE';
 
@@ -628,7 +642,11 @@ export type BattleResultV2 = {
   actions: BattleActionEvent[];
   totalActions: number;
   totalRounds: number;
-  endedBy: 'KNOCKOUT' | 'ROUND_LIMIT';
+  /** 玩家已消耗的行动机会数（采集挑战等按行动机会计数的模式使用） */
+  playerActionsUsed?: number;
+  /** 本场限定的玩家最大行动机会数 */
+  maxPlayerActions?: number;
+  endedBy: 'KNOCKOUT' | 'ROUND_LIMIT' | 'TIMEOUT';
 };
 
 export type PlayerDelta = {
@@ -854,10 +872,12 @@ export type TavernState = {
 };
 
 export type MountState = {
-  timeMultiplierBp: 10000 | 9000 | 8000 | 7000 | 5000;
+  mountId?: string | null;
+  timeMultiplierBp: number;
   expiresAt: number | null;
   name?: string;
   tier?: string;
+  iconId?: string;
 };
 
 export type BlackMarketState = {
@@ -1364,6 +1384,20 @@ export type WorldServicePositionListItem = {
   controlProfile?: ServicePositionControlProfile;
 };
 
+export type PlayerTravelState = {
+  fromLocationId: string;
+  toLocationId: string;
+  departAt: number;
+  arriveAt: number;
+  durationSec: number;
+};
+
+export type PlayerWorldState = {
+  currentLocationId: string;
+  travel: PlayerTravelState | null;
+  visitedLocationIds: string[];
+};
+
 export type GameState = {
   meta: MetaState;
   player: PlayerState;
@@ -1376,7 +1410,7 @@ export type GameState = {
   blackMarket: BlackMarketState;
   arena: ArenaState;
   dungeon: DungeonState;
-  world: WorldState;
+  world: PlayerWorldState;
 };
 
 export function isEquipmentSlot(value: unknown): value is EquipmentSlot {
@@ -1403,5 +1437,9 @@ export function isGameState(value: unknown): value is GameState {
   if (!isObject(value.attributes) || !isObject(value.inventory) || !isObject(value.equipment)) return false;
   if (!isObject(value.tavern) || !isObject(value.mount) || !isObject(value.blackMarket)) return false;
   if (!isObject(value.arena) || !isObject(value.dungeon) || !isObject(value.world)) return false;
-  return typeof value.meta.schemaVersion === 'number';
+  if (typeof value.meta.schemaVersion !== 'number') return false;
+  if (typeof value.world.currentLocationId !== 'string' || !Array.isArray(value.world.visitedLocationIds)) {
+    return false;
+  }
+  return true;
 }

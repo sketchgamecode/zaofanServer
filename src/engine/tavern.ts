@@ -15,7 +15,8 @@ import type {
   WorldActor,
 } from '../types/gameState.js';
 import type { ActionContext } from './actionContext.js';
-import { selectMissionTargetActor, POWER_LOCATIONS, buildServicePositions } from './world.js';
+import { assertPlayerAtLocationWithService } from './shuWorld.js';
+import { withIdempotency } from './idempotency.js';
 import { GameError } from './errors.js';
 import { createSeededRandom } from '../lib/rng.js';
 import { spendResource } from './resourceService.js';
@@ -456,36 +457,11 @@ function generateLocationBasedTitleAndDescription(
   return list[slotIndex % list.length];
 }
 
-function getActorAvatarId(actor: WorldActor, state: GameState): string {
-  if (actor.kind === 'player' && state.player.avatarId) {
-    return state.player.avatarId;
-  }
-  let hash = 0;
-  const key = actor.actorId + actor.displayName;
-  for (let i = 0; i < key.length; i++) {
-    hash = (hash << 5) - hash + key.charCodeAt(i);
-    hash |= 0;
-  }
-  const index = Math.abs(hash) % 64;
-  return `avatar_placeholder_${String(index).padStart(3, '0')}`;
-}
-
 function refreshIssuerActor(
   issuerActor: MissionIssuerActorPreview | undefined,
-  state: GameState,
+  _state: GameState,
 ): MissionIssuerActorPreview | undefined {
-  if (!issuerActor) return undefined;
-  const current = state.world?.actors?.find(a => a.actorId === issuerActor.actorId);
-  if (!current) return issuerActor;
-
-  return {
-    ...issuerActor,
-    displayName: current.displayName,
-    avatarId: getActorAvatarId(current, state),
-    level: current.level,
-    faction: current.faction,
-    powerShare: current.powerShare,
-  };
+  return issuerActor;
 }
 
 export function generateMissionOffers(
@@ -524,100 +500,18 @@ export function generateMissionOffers(
   // 解析玩家所属阵营（含旧存档 fallback）
   const playerFaction = resolvePlayerFaction(state);
 
-  // 解析场所来源数据
-  let loc: any = undefined;
-  let sourceLocationId: string | undefined = undefined;
-  let sourceLocationName: string | undefined = undefined;
-  let sourcePositionId: string | undefined = undefined;
-  let resolvedIssuerActorId: string | undefined = undefined;
-  let issuerDisplayName: string | undefined = undefined;
-  let issuerTitle: string | undefined = undefined;
-  let issuerFaction: PowerFactionId | undefined = undefined;
-  let issuerActor: MissionIssuerActorPreview | undefined = undefined;
+  // 解析场所来源数据（旧京城据点已移除，保留兼容占位字段）
+  const loc: any = undefined;
+  const sourceLocationId: string | undefined = locationId;
+  const sourceLocationName: string | undefined = undefined;
+  const sourcePositionId: string | undefined = servicePositionId;
+  const resolvedIssuerActorId: string | undefined = issuerActorId;
+  const issuerDisplayName: string | undefined = undefined;
+  const issuerTitle: string | undefined = undefined;
+  const issuerFaction: PowerFactionId | undefined = undefined;
+  const issuerActor: MissionIssuerActorPreview | undefined = undefined;
 
-  let resolvedLocId = locationId;
-  if (!resolvedLocId && issuerActorId) {
-    const act = state.world?.actors?.find(a => a.actorId === issuerActorId);
-    if (act) {
-      resolvedLocId = act.locationId;
-    }
-  }
-
-  if (resolvedLocId) {
-    loc = POWER_LOCATIONS.find(l => l.locationId === resolvedLocId);
-    if (!loc) {
-      if (locationId) {
-        throw new GameError('LOCATION_NOT_FOUND', `Location ${locationId} not found.`);
-      }
-    }
-    if (loc && !loc.services.includes('missions')) {
-      if (locationId) {
-        throw new GameError('LOCATION_MISSIONS_NOT_AVAILABLE', `Missions are not available at ${loc.name}.`);
-      }
-    }
-
-    const actionCtx: ActionContext = {
-      playerId,
-      now,
-      state,
-      dirty: false,
-      markDirty: () => {}
-    };
-    
-    const positions = loc ? buildServicePositions(loc, state.world.actors, actionCtx, playerId) : [];
-    const pos = positions.find(p => p.service === 'missions');
-
-    let chosenActor: WorldActor | undefined = undefined;
-    if (issuerActorId) {
-      chosenActor = state.world.actors?.find(a => a.actorId === issuerActorId);
-    }
-    if (!chosenActor && pos?.occupant.actorId) {
-      chosenActor = state.world.actors?.find(a => a.actorId === pos.occupant.actorId);
-    }
-
-    if (chosenActor) {
-      const actorPos = positions.find(p => p.occupant.actorId === chosenActor.actorId);
-      issuerActor = {
-        actorId: chosenActor.actorId,
-        kind: chosenActor.kind,
-        displayName: chosenActor.displayName,
-        avatarId: getActorAvatarId(chosenActor, state),
-        level: chosenActor.level,
-        faction: chosenActor.faction,
-        powerShare: chosenActor.powerShare,
-        title: actorPos?.title || pos?.title,
-        positionId: actorPos?.positionId || pos?.positionId,
-        locationId: loc?.locationId,
-        locationName: loc?.name,
-      };
-
-      sourceLocationId = loc?.locationId;
-      sourceLocationName = loc?.name;
-      sourcePositionId = actorPos?.positionId || pos?.positionId;
-      resolvedIssuerActorId = chosenActor.actorId;
-      issuerDisplayName = chosenActor.displayName;
-      issuerTitle = actorPos?.title || pos?.title;
-      issuerFaction = loc?.ownerFaction;
-    }
-  } else if (issuerActorId) {
-    const chosenActor = state.world.actors?.find(a => a.actorId === issuerActorId);
-    if (chosenActor) {
-      issuerActor = {
-        actorId: chosenActor.actorId,
-        kind: chosenActor.kind,
-        displayName: chosenActor.displayName,
-        avatarId: getActorAvatarId(chosenActor, state),
-        level: chosenActor.level,
-        faction: chosenActor.faction,
-        powerShare: chosenActor.powerShare,
-      };
-      resolvedIssuerActorId = chosenActor.actorId;
-      issuerDisplayName = chosenActor.displayName;
-      issuerFaction = chosenActor.faction;
-    }
-  }
-
-  const baseFaction: PowerFactionId = loc ? (loc.ownerFaction as PowerFactionId) : playerFaction;
+  const baseFaction: PowerFactionId = playerFaction;
 
   const offers: MissionOffer[] = shuffledDurations.map(({ durationMin }, slotIndex) => {
     const baseDurationSec = durationMin * 60;
@@ -684,21 +578,9 @@ export function generateMissionOffers(
       locationName = loc.name;
     }
 
-    let targetActor: MissionTargetActorPreview | undefined;
-    if (powerContext) {
-      const actionCtx: ActionContext = {
-        playerId,
-        now,
-        state,
-        dirty: false,
-        markDirty: () => {}
-      };
-      targetActor = selectMissionTargetActor(actionCtx, powerContext.targetFaction, state.player.level, powerContext.caseType);
-    }
+    const targetActor: MissionTargetActorPreview | undefined = undefined;
 
-    const description = locationId
-      ? `${generateLocationBasedTitleAndDescription(locationId, powerContext!.caseType, slotIndex, rng).desc}（前往${loc.name}活动 ${durationMin} 分钟）`
-      : buildMissionDescription(title, locationName, durationMin);
+    const description = buildMissionDescription(title, locationName, durationMin);
 
     return {
       offerSetId,
@@ -879,6 +761,8 @@ export function tavernDrink(
   ctx: ActionContext,
   _payload: Record<string, unknown>,
 ): ActionSuccessResponse<TavernInfoData> {
+  assertPlayerAtLocationWithService(ctx, 'inn');
+
   if (ctx.state.tavern.drinksUsedToday >= CLASSIC_TAVERN_RULES.maxDrinksPerDay) {
     throw new GameError('TAVERN_DRINK_LIMIT_REACHED', 'Daily tavern drink limit reached.');
   }

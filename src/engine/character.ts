@@ -40,6 +40,7 @@ export function buildCharacterInfoView(state: ActionContext['state']): Character
       tokens: state.resources.tokens,
       hourglasses: state.resources.hourglasses,
       prestige: state.resources.prestige,
+      travelTalismans: state.resources.travelTalismans ?? 0,
     },
     attributes: {
       base: baseAttributes,

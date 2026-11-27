@@ -7,7 +7,6 @@ import { buildPlayerCombatSnapshot } from './characterCombat.js';
 import { simulateBattleV2, getFallbackLoadout } from './combatSimulator.js';
 import { GameError } from './errors.js';
 import { grantExp, grantResource } from './resourceService.js';
-import { applyWorldPowerTransfer } from './world.js';
 import { insertBattleReplay } from '../lib/battleReplayStore.js';
 
 /** 所有已知派系，用于 suspicion 补全（与 missions.ts 保持一致） */
@@ -133,15 +132,8 @@ export async function dungeonFight(ctx: ActionContext, payload: Record<string, u
         suspicionResult = applyDungeonSuspicion(ctx, suspicionDeltaOnWin);
       }
 
-      const powerTransfer = applyWorldPowerTransfer(ctx, {
-        amount: 3,
-        targetFactionIds: powerCase.targetFactions,
-        issuerFactionId: powerCase.issuerFaction,
-      });
-
       powerResult = {
         ...(suspicionResult ? suspicionResult : {}),
-        powerTransfer,
       };
     }
   }

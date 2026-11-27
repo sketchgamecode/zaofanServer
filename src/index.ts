@@ -9,6 +9,7 @@ import saveRouter from './routes/save.js';
 import adminRouter from './routes/admin.js';
 import actionRouter from './routes/action.js';
 import debugRouter from './routes/debug.js';
+import { initShuWorldConfig } from './lib/shuWorldData.js';
 import { logServerEvent, getReleaseTag, getRuntimeEnv } from './lib/observability.js';
 import { attachRequestContext } from './middleware/requestContext.js';
 
@@ -109,9 +110,11 @@ app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
   });
 });
 
-app.listen(PORT, () => {
-  logServerEvent('server_started', {
-    port: PORT,
-    allowedOrigins: Array.from(allAllowed),
+void initShuWorldConfig().finally(() => {
+  app.listen(PORT, () => {
+    logServerEvent('server_started', {
+      port: PORT,
+      allowedOrigins: Array.from(allAllowed),
+    });
   });
 });

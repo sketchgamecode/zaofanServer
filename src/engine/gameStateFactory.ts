@@ -7,6 +7,7 @@ import {
 } from '../config/coreRules.js';
 import { CLASSIC_TAVERN_RULES } from '../config/classicTavernRules.js';
 import { getGameDateString } from '../lib/time.js';
+import { getShuWorldConfig } from '../lib/shuWorldData.js';
 import type { EquipmentState, GameState } from '../types/gameState.js';
 import { generateEquipment } from './equipmentGenerator.js';
 
@@ -22,6 +23,8 @@ function createEmptyEquipment(): EquipmentState {
 
 export function createInitialGameState(input: { now: number; playerId?: string }): GameState {
   const today = getGameDateString(input.now);
+  const worldCfg = getShuWorldConfig();
+  const startLocId = worldCfg.defaultStartLocationId;
 
   // 初始赠送低级武器各一把
   const startingWeapons = [
@@ -38,6 +41,7 @@ export function createInitialGameState(input: { now: number; playerId?: string }
       updatedAt: input.now,
       lastDailyResetDate: today,
       stateRevision: 0,
+      idempotencyCache: {},
     },
     player: {
       id: input.playerId,
@@ -51,6 +55,7 @@ export function createInitialGameState(input: { now: number; playerId?: string }
       ...INITIAL_RESOURCES,
       copper: (INITIAL_RESOURCES.copper ?? 0) + 5000,
       tokens: (INITIAL_RESOURCES.tokens ?? 0) + 10,
+      travelTalismans: worldCfg.initialTravelTalismans,
     },
     attributes: {
       ...INITIAL_ATTRIBUTES,
@@ -58,6 +63,7 @@ export function createInitialGameState(input: { now: number; playerId?: string }
     },
     inventory: {
       items: startingWeapons,
+      materials: {},
       capacity: 60,
     },
     equipment: createEmptyEquipment(),
@@ -98,8 +104,9 @@ export function createInitialGameState(input: { now: number; playerId?: string }
       lastDailyResetDate: today,
     },
     world: {
-      status: 'UNINITIALIZED',
-      actors: [],
+      currentLocationId: startLocId,
+      travel: null,
+      visitedLocationIds: [startLocId],
     },
   };
 }

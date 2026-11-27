@@ -24,7 +24,6 @@ import { GameError } from './errors.js';
 import { CLASS_CONFIG } from './combatConfig.js';
 import { MathCore, buildPlayerBattleSide, getTotalAttributes, serverSimulateBattle } from './mathCore.js';
 import { buildPlayerDelta, captureResourceSnapshot, grantExp, grantResource, spendResource } from './resourceService.js';
-import { applyWorldPowerTransfer, POWER_LOCATIONS, buildServicePositions, writeOfficeLedgerFromMission } from './world.js';
 import { buildTavernSummaryView, generateMissionOffers, getCurrentMountMultiplierBp, getTavernInfo, getTavernStatus, type TavernInfoData } from './tavern.js';
 
 export type StartMissionPayload = {
@@ -405,16 +404,7 @@ export function startMission(
   const combatSeed = `combat_${ctx.playerId}_${offer.missionId}_${ctx.now}`;
   const rewardSeed = `reward_${ctx.playerId}_${offer.missionId}_${ctx.now}`;
 
-  let enemySnapshot: EnemySnapshot;
-  const targetActor = offer.targetActor && ctx.state.world?.actors
-    ? ctx.state.world.actors.find((a) => a.actorId === offer.targetActor!.actorId)
-    : undefined;
-
-  if (targetActor) {
-    enemySnapshot = buildEnemySnapshotFromTargetActor(playerCombatSnapshot, targetActor, offer, combatSeed);
-  } else {
-    enemySnapshot = buildEnemySnapshot(playerCombatSnapshot, offer, combatSeed);
-  }
+  const enemySnapshot: EnemySnapshot = buildEnemySnapshot(playerCombatSnapshot, offer, combatSeed);
 
   const rewardSnapshot = buildRewardSnapshot(ctx.state, offer, rewardSeed);
   const mountTimeMultiplierBp = getCurrentMountMultiplierBp(ctx.state.mount, ctx.now);
@@ -515,78 +505,10 @@ export function completeMission(
         suspicionResult = applyPowerSuspicion(ctx.state, suspicionDeltaPreview);
       }
 
-      const amount = powerContext.issuerFaction === powerContext.targetFaction ? 1 : 2;
-
-      let beneficiaryActorId: string | undefined = undefined;
-      let beneficiaryDisplayName: string | undefined = undefined;
-      let routingReason = '';
-
-      if (activeMission.sourceLocationId === 'northern_bureau') {
-        const northernBureauLoc = POWER_LOCATIONS.find(l => l.locationId === 'northern_bureau');
-        const posList = northernBureauLoc ? buildServicePositions(northernBureauLoc, ctx.state.world.actors, ctx, `player:${ctx.playerId}`) : [];
-        const missionsPos = posList.find(p => p.service === 'missions');
-
-        if (missionsPos?.occupant.actorId) {
-          beneficiaryActorId = missionsPos.occupant.actorId;
-          beneficiaryDisplayName = missionsPos.occupant.displayName;
-          routingReason = '锦衣卫差事权柄按人事权归公，流向该职务任职者。';
-        } else {
-          // fallback to top imperial bot
-          const imperialBots = ctx.state.world.actors.filter(a => a.faction === 'imperial' && a.kind === 'bot');
-          imperialBots.sort((a, b) => b.powerShare - a.powerShare);
-          if (imperialBots[0]) {
-            beneficiaryActorId = imperialBots[0].actorId;
-            beneficiaryDisplayName = imperialBots[0].displayName;
-            routingReason = '锦衣卫差事权柄归公，未找到该职任职者，流向皇权中枢主管太监（特旨兜底）。';
-          } else {
-            // final fallback to player
-            beneficiaryActorId = `player:${ctx.playerId}`;
-            beneficiaryDisplayName = ctx.state.player.displayName || '执行玩家';
-            routingReason = '锦衣卫差支权柄归公，无合适接收者，暂时由执行人保管（临时兜底）。';
-          }
-        }
-      }
-
-      const powerTransfer = applyWorldPowerTransfer(ctx, {
-        amount,
-        targetFactionId: powerContext.targetFaction,
-        issuerFactionId: powerContext.issuerFaction,
-        targetActorId: activeMission.targetActor?.actorId,
-        beneficiaryActorId,
-      });
-
-      powerResult = {
-        ...(suspicionResult ? suspicionResult : {}),
-        powerTransfer,
-      };
-
-      // Assemble officeSettlement
-      if (activeMission.sourceLocationId === 'northern_bureau') {
-        officeSettlement = {
-          sourcePositionId: 'northern_bureau:missions',
-          beneficiaryActorId,
-          beneficiaryDisplayName,
-          taxValueDelta: 0,
-          powerValueDelta: powerTransfer.actorPowerDelta,
-          routingReason,
+      if (suspicionResult) {
+        powerResult = {
+          ...suspicionResult,
         };
-      } else if (activeMission.sourceLocationId) {
-        const otherLoc = POWER_LOCATIONS.find(l => l.locationId === activeMission.sourceLocationId);
-        const posList = otherLoc ? buildServicePositions(otherLoc, ctx.state.world.actors, ctx, `player:${ctx.playerId}`) : [];
-        const missionsPos = posList.find(p => p.service === 'missions');
-
-        officeSettlement = {
-          sourcePositionId: activeMission.sourcePositionId || `${activeMission.sourceLocationId}:missions`,
-          beneficiaryActorId: missionsPos?.occupant.actorId,
-          beneficiaryDisplayName: missionsPos?.occupant.displayName,
-          taxValueDelta: Math.max(10, Math.floor(activeMission.rewardSnapshot.copper * 0.15)),
-          powerValueDelta: 0,
-          routingReason: '其他衙门差事。所得税值与钱流流向该职务主官，玩家获发额定赏银。',
-        };
-      }
-
-      if (officeSettlement) {
-        writeOfficeLedgerFromMission(ctx, activeMission, officeSettlement);
       }
     }
   }
