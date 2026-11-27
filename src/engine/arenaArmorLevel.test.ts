@@ -80,6 +80,7 @@ describe('Arena Candidate Armor Level (防护等级 A 字段与各入口一致�
       slot: 'body',
       classId: 'CLASS_A',
       forcedItemId: 'burenjia',
+      rarity: 0,
     });
 
     expect(burenjia.itemId).toBe('burenjia');
@@ -235,6 +236,7 @@ describe('Arena Candidate Armor Level (防护等级 A 字段与各入口一致�
       slot: 'body',
       classId: 'CLASS_A',
       forcedItemId: 'burenjia',
+      rarity: 0,
     });
     state.arena.candidates = [candidate];
 
